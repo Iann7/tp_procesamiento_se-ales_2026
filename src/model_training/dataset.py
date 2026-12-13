@@ -13,7 +13,8 @@ import constants as const
 
 # Paths
 DATA_DIR = "data/raw"
-POSE_DIR = "data/poses/shifted_and_blurred"
+# Se puede cambiar sin tocar el código: LSA64_POSE_DIR=data/poses/shifted_fourier python src/model_training/train_baseline.py
+POSE_DIR = os.environ.get("LSA64_POSE_DIR", "data/poses/shifted_and_blurred")
 METADATA_DIR = "data/metadata/real_labels.csv"
 class LSA64Dataset(Dataset):
   def __init__(self,data,data_dir,max_frames=150,transform=None,indices=None):
@@ -85,10 +86,12 @@ def split_dataset():
     train_loader, val_loader, test_loader = initialize_loaders(train_subset, val_subset, test_subset)
     return train_loader,val_loader,test_loader
 
+NUM_WORKERS = int(os.environ.get("LSA64_NUM_WORKERS", 2))  # 0 = cargar en el proceso principal (menos memoria)
+
 def initialize_loaders(train_subset, val_subset, test_subset):
-    train_loader = DataLoader(train_subset, batch_size=32, shuffle=True, num_workers=2, pin_memory=True, collate_fn=collate_fn_with_lengths)
-    val_loader = DataLoader(val_subset, batch_size=32, shuffle=False, num_workers=2, pin_memory=True,collate_fn=collate_fn_with_lengths)
-    test_loader = DataLoader(test_subset, batch_size=32, shuffle=False, num_workers=2, pin_memory=True,collate_fn=collate_fn_with_lengths)
+    train_loader = DataLoader(train_subset, batch_size=32, shuffle=True, num_workers=NUM_WORKERS, pin_memory=True, collate_fn=collate_fn_with_lengths)
+    val_loader = DataLoader(val_subset, batch_size=32, shuffle=False, num_workers=NUM_WORKERS, pin_memory=True,collate_fn=collate_fn_with_lengths)
+    test_loader = DataLoader(test_subset, batch_size=32, shuffle=False, num_workers=NUM_WORKERS, pin_memory=True,collate_fn=collate_fn_with_lengths)
     return train_loader,val_loader,test_loader
 
 def split_dataset_by_LOSO(signer_id):

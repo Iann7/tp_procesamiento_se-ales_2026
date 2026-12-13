@@ -1,0 +1,28 @@
+Videos analizados: 3200  |  fps = 60.0  |  resolución espectral NFFT=512
+
+Brazos y torso (pose 11-22): 76776 trayectorias
+  90% de la energía por debajo de  1.88 Hz
+  95% de la energía por debajo de  2.23 Hz
+  99% de la energía por debajo de  4.57 Hz
+  la PSD llega a 2x el piso de ruido en 15.82 Hz
+  Winter: ruido RMS ≈ 2.38e-03 (en anchos de torso) → corte óptimo  9.49 Hz
+  con corte en 6.0 Hz se elimina el 0.66% de la energía
+
+Manos (21+21 landmarks): 114030 trayectorias
+  90% de la energía por debajo de  1.88 Hz
+  95% de la energía por debajo de  2.34 Hz
+  99% de la energía por debajo de 10.31 Hz
+  la PSD llega a 2x el piso de ruido en 11.37 Hz
+  Winter: ruido RMS ≈ 1.10e-02 (en anchos de torso) → corte óptimo  5.80 Hz
+  con corte en 6.0 Hz se elimina el 1.06% de la energía
+
+Comparación sobre las manos (Fourier: Butterworth orden 4, corte 6.0 Hz; gaussiano sigma = 5 frames, -3 dB en 1.59 Hz; wavelet sym4 2 niveles, umbral hard):
+  crudo     energía > 10 Hz:  0.741%
+  gaussiano energía > 10 Hz:  0.000%   energía eliminada:  6.91%   retardo medio: +0.04 frames (+0.7 ms)
+  one_euro  energía > 10 Hz:  0.066%   energía eliminada: 15.33%   retardo medio: +0.68 frames (+11.3 ms)
+  fourier   energía > 10 Hz:  0.003%   energía eliminada:  1.04%   retardo medio: +0.00 frames (+0.0 ms)
+  wavelet   energía > 10 Hz:  0.651%   energía eliminada:  0.11%   retardo medio: +0.00 frames (+0.0 ms)
+Gráfico guardado en: plots/fourier_espectro.png
+Gráfico guardado en: plots/fourier_respuesta.png
+Gráfico guardado en: plots/fourier_corte.png
+Gráfico guardado en: plots/fourier_ejemplo.png

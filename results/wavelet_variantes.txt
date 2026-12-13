@@ -1,0 +1,14 @@
+300 videos, 11046 trayectorias de manos
+Ruido en D1: curtosis mediana 6.4 (gaussiano = 3) | std / sigma_MAD = 1.70 (gaussiano = 1)
+→ colas pesadas: el ruido de MediaPipe es impulsivo (saltos sueltos), no blanco gaussiano.
+
+filtro                                                 >10 Hz  eliminada  toca <3 Hz
+sin filtrar                                            1.512%      0.00%    0.00e+00
+FFT Butterworth 6 Hz                                   0.006%      2.19%    8.80e-06
+wavelet Donoho: sigma MAD global, hard (el del pipeline)   1.408%      0.16%    4.94e-05
+wavelet sigma MAD por nivel, hard                      1.398%      0.22%    1.00e-04
+wavelet sigma MAD por nivel, soft                      1.220%      0.31%    1.94e-04
+wavelet sigma std global, hard                         1.120%      0.70%    1.52e-04
+wavelet sigma std por nivel, hard                      1.102%      0.95%    2.60e-04
+wavelet sigma std por nivel, soft                      0.223%      1.73%    4.84e-04
+wavelet sigma MAD por nivel, hard, 3 niveles           1.412%      0.47%    4.75e-04
