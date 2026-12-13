@@ -124,7 +124,7 @@ def init_transforms():
                                           ,CompletelyOccludeLandmarks(drop_prob=0.01)
                                           ,TimeWarping(sigma=0.05)
                                           ,ScaleLandmarks(min_scale=0.9, max_scale=1.1)
-                                          ,CompletelyOccludeBo"dyParts(0.5,0.01)
+                                          ,CompletelyOccludeBodyParts(0.5,0.01)
                                           ])
     val_transform = None 
     test_transform = None

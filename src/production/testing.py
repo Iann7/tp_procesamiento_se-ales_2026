@@ -18,6 +18,14 @@ DRAW_POSE          = True
 DRAW_HANDS         = True
 WINDOW             = 30
 INFERENCE_INTERVAL = 30
+# Suavizado temporal: tiene que ser el MISMO con el que se generaron las poses de entrenamiento.
+#   "fourier"  -> modelo entrenado con data/poses/shifted_fourier. El corte está en Hz,
+#                 así que con CAMERA_FPS bien puesto filtra igual que en el dataset (60 fps).
+#   "gaussian" -> data/poses/shifted_and_blurred. Ojo: sigma = 5 frames está pensado
+#                 para 60 fps; a 30 fps suaviza el doble de tiempo.
+#   "one_euro" -> lo que se usaba hasta ahora (no coincide con ninguna carpeta de entrenamiento).
+SMOOTHING          = "one_euro"
+CAMERA_FPS         = 30
 
 SIGN_NAMES = {
     1: "Opaque", 2: "Red", 3: "Green", 4: "Yellow", 5: "Bright",
@@ -103,11 +111,14 @@ def draw_hand_flat(frame, hand_coords, color=(0, 255, 0)):
     for p in pixel_pts:
         cv2.circle(frame, p, 3, color, -1)
 
+def preprocess(sequence_array):
+    return process_sequence_pose(sequence_array, smoothing=SMOOTHING, fps=CAMERA_FPS)
+
 def feed_into_model(model, extracted_poses, device="cpu"):
     if len(extracted_poses) < WINDOW:
         return None
     sequence_array = np.array(list(extracted_poses))
-    sequence_array = process_sequence_pose(sequence_array)
+    sequence_array = preprocess(sequence_array)
     x = torch.tensor(sequence_array, dtype=torch.float32).unsqueeze(0).to(device)
     lengths = torch.tensor([WINDOW], dtype=torch.long, device=device)
     with torch.no_grad():
@@ -147,7 +158,7 @@ def main():
             frame_count += 1
             if len(previous_poses) == WINDOW and (frame_count % INFERENCE_INTERVAL == 0):
                 sequence_array = np.array(list(previous_poses))
-                sequence_array = process_sequence_pose(sequence_array)
+                sequence_array = preprocess(sequence_array)
                 
                 x = torch.tensor(sequence_array, dtype=torch.float32).unsqueeze(0).to(device)
                 lengths = torch.tensor([WINDOW], dtype=torch.long, device=device)

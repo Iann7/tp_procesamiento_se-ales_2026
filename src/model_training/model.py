@@ -61,8 +61,7 @@ class LSA64Classifier(nn.Module):
         out_body__att_mean = self._masked_mean(body_attended,mask)
         out_hands_att_mean = self._masked_mean(hands_attended,mask)
         out_combined = self.fusion(torch.cat([out_body__att_mean,out_hands_att_mean],dim=1))
-        result = self.classifier(out_combined)
-        return result
+        return out_combined  # fusion ya devuelve los logits (num_classes); self.classifier no existía
     
     def _forward_stream(self,x,gru,lengths):
         # lengths en CPU (del DataLoader)

@@ -1,3 +1,4 @@
+import copy
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -86,7 +87,7 @@ def train_epochs(device, train_loader, val_loader):
         if val_loss < best_val_loss:
           not_improving = 0
           best_val_loss = val_loss
-          best_model_state = model.state_dict().copy() 
+          best_model_state = copy.deepcopy(model.state_dict())  # .copy() era superficial: los tensores seguían actualizándose
           print(f"Validation loss improved. Saving model state.")
         else:
           not_improving +=1
@@ -131,4 +132,5 @@ def train_one_epoch(device, train_loader, model, criterion, optimizer, epoch):
     return train_loss
 
 
-train_baseline()
+if __name__ == "__main__":
+    train_baseline()

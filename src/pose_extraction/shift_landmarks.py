@@ -1,44 +1,66 @@
+"""
+Normaliza (shift) y suaviza las poses crudas de data/poses/real.
+
+Uso (desde la raíz del repo):
+    python -m src.pose_extraction.shift_landmarks --filter gaussian    # -> data/poses/shifted_and_blurred
+    python -m src.pose_extraction.shift_landmarks --filter fourier     # -> data/poses/shifted_fourier
+    python -m src.pose_extraction.shift_landmarks --filter wavelet     # -> data/poses/shifted_wavelet
+    python -m src.pose_extraction.shift_landmarks --filter one_euro    # -> data/poses/shifted_one_euro
+    python -m src.pose_extraction.shift_landmarks --filter fourier --cutoff 8 --output data/poses/fourier_8hz
+
+Ojo: data/poses/shifted_and_blurred (con la que entrena el modelo) es el filtro
+GAUSSIANO con sigma = 5 frames, no el One Euro. Lo verificamos regenerándola:
+--filter gaussian la reproduce exacta.
+"""
+import argparse
+from functools import partial
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor,as_completed
 from scipy.ndimage import gaussian_filter1d
-from tqdm import tqdm 
-import os 
-import mediapipe as mp
-import cv2  
-import numpy as np 
-import re 
-import pandas as pd 
+from tqdm import tqdm
+import numpy as np
+
+try:
+    from .fourier_filter import DATASET_FPS, DEFAULT_CUTOFF_HZ, DEFAULT_RESPONSE, apply_fourier_filter
+    from .wavelet_filter import apply_wavelet_filter
+except ImportError:
+    from fourier_filter import DATASET_FPS, DEFAULT_CUTOFF_HZ, DEFAULT_RESPONSE, apply_fourier_filter
+    from wavelet_filter import apply_wavelet_filter
 
 # Paths
 DATA_DIR = Path("data/raw")
 POSE_DIR = Path("data/poses/real")
 OUTPUT_DIR = Path("data/poses/shifted_and_blurred")
 METADATA_DIR = Path("data/metadata")
-POSE_DIR.mkdir(parents=True, exist_ok=True)
-METADATA_DIR.mkdir(parents=True, exist_ok=True)
+DEFAULT_OUTPUTS = {
+    "gaussian": OUTPUT_DIR,
+    "fourier": Path("data/poses/shifted_fourier"),
+    "wavelet": Path("data/poses/shifted_wavelet"),
+    "one_euro": Path("data/poses/shifted_one_euro"),
+    "none": Path("data/poses/shifted_unfiltered"),   # data/poses/shifted es de una versión vieja (manos normalizadas aparte)
+}
+GAUSSIAN_SIGMA_FRAMES = 5.0
 
-# NPY Files
-npy_files = list(POSE_DIR.glob("*.npy")) 
 
-
-
-def parse_and_shift():
+def parse_and_shift(smoothing="one_euro", output_dir=None, **filter_kwargs):
+    output_dir = Path(output_dir or DEFAULT_OUTPUTS[smoothing])
+    output_dir.mkdir(parents=True, exist_ok=True)
+    npy_files = list(POSE_DIR.glob("*.npy"))
     num_workers = 2
     print(f"Starting parallel processing with {num_workers} cores!")
-    print(len(npy_files))
+    print(f"{len(npy_files)} files | filter = {smoothing} {filter_kwargs or ''} -> {output_dir}")
+    worker = partial(process_single_npy, output_dir=output_dir, smoothing=smoothing, **filter_kwargs)
     with ProcessPoolExecutor(max_workers=num_workers) as executor:
-        future_to_video = {executor.submit(process_single_npy, npy_path): npy_path for npy_path in npy_files}
+        future_to_video = {executor.submit(worker, npy_path): npy_path for npy_path in npy_files}
         for future in tqdm(as_completed(future_to_video),total=len(npy_files),desc="Processing Videos"):
             result = future.result()
 
-def process_single_npy(npy_path):
+def process_single_npy(npy_path, output_dir=OUTPUT_DIR, smoothing="one_euro", **filter_kwargs):
     video_landmarks = np.load(npy_path)
-    shifted_landmarks =process_sequence_pose(video_landmarks)
-    output_path = OUTPUT_DIR / npy_path.name
+    shifted_landmarks =process_sequence_pose(video_landmarks, smoothing=smoothing, **filter_kwargs)
+    output_path = Path(output_dir) / npy_path.name
     np.save(output_path,shifted_landmarks)
-    return 
-
-import numpy as np
+    return
 
 class OneEuroFilter:
     def __init__(self, t0, x0, min_cutoff=1.0, beta=0.0, d_cutoff=1.0):
@@ -121,15 +143,33 @@ def apply_one_euro_filter(shifted_landmarks, min_cutoff=1.7, beta=0.03):
     return filtered_landmarks
 
 
-def process_sequence_pose(poses):
+def process_sequence_pose(poses, smoothing="one_euro", fps=DATASET_FPS, cutoff_hz=DEFAULT_CUTOFF_HZ,
+                          response=DEFAULT_RESPONSE):
+    """
+    smoothing: "one_euro", "gaussian" (sigma = 5 frames, el de shifted_and_blurred),
+               "fourier" (pasabajos por FFT), "wavelet" (denoising por umbral de
+               la DWT) o "none".
+    fps: para "fourier" y "wavelet"; tiene que ser el de la fuente (60 para los
+         videos de LSA64, el de la cámara en producción).
+    cutoff_hz, response: solo para "fourier".
+    """
     number_of_poses = poses.shape[0]
     shifted_landmarks = poses.reshape(number_of_poses, -1, 3)
 
     fill_in_zeroes(shifted_landmarks)
     shifted_landmarks = shift_landmarks(shifted_landmarks)
-    
-    shifted_landmarks = apply_one_euro_filter(shifted_landmarks)
-    
+
+    if smoothing == "one_euro":
+        shifted_landmarks = apply_one_euro_filter(shifted_landmarks)
+    elif smoothing == "gaussian":
+        apply_gaussian_filter(shifted_landmarks)
+    elif smoothing == "fourier":
+        shifted_landmarks = apply_fourier_filter(shifted_landmarks, fps=fps, cutoff_hz=cutoff_hz, response=response)
+    elif smoothing == "wavelet":
+        shifted_landmarks = apply_wavelet_filter(shifted_landmarks, fps=fps)
+    elif smoothing != "none":
+        raise ValueError(f"smoothing desconocido: {smoothing!r}")
+
     return shifted_landmarks.reshape(number_of_poses,-1)
 
 def fill_in_zeroes(shifted_landmarks):
@@ -146,7 +186,7 @@ def interpolate1D(array):
 def apply_gaussian_filter(shifted_landmarks):
     #Apply the gaussian filter temporally for each landmark separately for each dimension of that landmark (XYZ) 
     for dim in range(3):
-        shifted_landmarks[:,:,dim] = gaussian_filter1d(shifted_landmarks[:,:,dim],sigma=5.0,axis=0)
+        shifted_landmarks[:,:,dim] = gaussian_filter1d(shifted_landmarks[:,:,dim],sigma=GAUSSIAN_SIGMA_FRAMES,axis=0)
 
 def shift_landmarks(landmarks):
     left_shoulder = landmarks[:,11,:]
@@ -188,4 +228,15 @@ def get_stable_len(landmarks,p1, p2):
     lens = np.linalg.norm(landmarks[:, p1, :] - landmarks[:, p2, :], axis=1)  
     return np.percentile(lens, 90)
 if __name__ == "__main__":
-    parse_and_shift()
+    parser = argparse.ArgumentParser(description="Normaliza y suaviza las poses de data/poses/real")
+    parser.add_argument("--filter", choices=list(DEFAULT_OUTPUTS), required=True)
+    parser.add_argument("--output", default=None, help="carpeta de salida (por defecto depende del filtro)")
+    parser.add_argument("--cutoff", type=float, default=DEFAULT_CUTOFF_HZ, help="[fourier] frecuencia de corte en Hz")
+    parser.add_argument("--fps", type=float, default=DATASET_FPS, help="[fourier, wavelet] fps de los videos")
+    parser.add_argument("--response", choices=["butterworth", "ideal"], default=DEFAULT_RESPONSE, help="[fourier] forma del pasabajos")
+    args = parser.parse_args()
+    filter_kwargs = {
+        "fourier": dict(fps=args.fps, cutoff_hz=args.cutoff, response=args.response),
+        "wavelet": dict(fps=args.fps),
+    }.get(args.filter, {})
+    parse_and_shift(args.filter, args.output, **filter_kwargs)
