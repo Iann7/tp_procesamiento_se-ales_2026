@@ -1,0 +1,2 @@
+filtro,carpeta,split,signer,seed,accuracy,top3_accuracy,f1,segundos
+gaussiano,data/poses/shifted_and_blurred,70/15/15,,1,99.167,100.0,99.172,269596

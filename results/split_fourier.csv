@@ -1,0 +1,2 @@
+filtro,carpeta,split,signer,seed,accuracy,top3_accuracy,f1,segundos
+fourier,data/poses/shifted_fourier,70/15/15,,1,99.583,99.792,99.582,9929

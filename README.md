@@ -31,7 +31,7 @@ python -m src.analysis.wavelet_variants
 
 # clasificación
 python src/model_training/quick_loso_filters.py        # LOSO completo con un clasificador lineal (~3 min)
-python src/model_training/compare_filters.py           # GRU, split 70/15/15 (horas en CPU)
+python src/model_training/compare_filters.py           # GRU, split 70/15/15 (horas; más rápido con --device mps)
 LSA64_POSE_DIR=data/poses/shifted_fourier python src/model_training/train_baseline.py
 ```
 
@@ -93,7 +93,20 @@ retardo) y en que entrenamiento y producción usen el mismo preprocesamiento.
 Ojo: **el clasificador lineal saca 97,3 % en LOSO y la GRU sacaba 87,8 %**
 (notebook). Vale la pena revisarlo. Ver el bug del `state_dict` más abajo.
 
-GRU (split 70/15/15, misma semilla para todos los filtros): *en curso*.
+GRU, split 70/15/15, semilla 1 para todos los filtros
+(`results/split_*.csv`, 480 señas de test):
+
+| filtro | accuracy | top-3 | F1 | aciertos | épocas (mejor) |
+|---|---|---|---|---|---|
+| gaussiano | 99,17 % | 100,00 % | 99,17 % | 476/480 | 109 (94) |
+| Fourier | 99,58 % | 99,79 % | 99,58 % | 478/480 | 110 (85) |
+| wavelet | 99,58 % | 99,79 % | 99,58 % | 478/480 | 111 (96) |
+
+Los tres quedan a 2 señas de distancia (cada error vale 0,21 pp) y es una
+sola semilla, así que no sirve para elegir filtro. En este split los mismos
+signers están en train y en test, y la accuracy toca el techo. La comparación
+que discrimina es la de LOSO de arriba. El gaussiano se entrenó en CPU y los
+otros dos en MPS (`--device mps`, `LSA64_NUM_WORKERS=0`).
 
 ### Arreglos necesarios para que el entrenamiento corra
 
